@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Budget Toronto · Katarina & Matthieu</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Budget TO">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#eef2f0;--card:#fff;--ink:#16231f;--mute:#5d6e68;--line:#d6dfdb;--acc:#0f766e;--g:#15803d;--gb:#dcfce7;--o:#b45309;--ob:#fef3c7;--r:#b91c1c;--rb:#fee2e2;
@@ -61,6 +68,7 @@ th{color:var(--mute);font-weight:500}
 tr.t td{font-weight:700;border-bottom:0}
 tr.sep td{color:var(--mute);font-size:13px;padding-top:12px;font-weight:600}
 .warn{color:var(--r);font-weight:500;margin:10px 0 0}
+.der{margin:-4px 0 14px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:13px;color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99}
 .toast.on{opacity:1}
 </style>
@@ -85,6 +93,7 @@ tr.sep td{color:var(--mute);font-size:13px;padding-top:12px;font-weight:600}
     <span class="badge" id="badge"></span>
    </div>
    <div class="kpis" id="kpis"></div>
+   <div style="margin-top:14px;font-weight:600;font-size:13px">Virement mensuel sur le compte commun</div><div class="kpis" id="vir"></div>
    <div class="warn" id="warn" hidden>Les dépenses dépassent le revenu net après prêt.</div>
   </div>
   <div class="card"><h2>Répartition du budget</h2><div class="donut"><svg viewBox="0 0 42 42" id="svg" role="img" aria-label="Graphique en anneau"></svg><ul class="leg" id="leg"></ul></div></div>
@@ -161,24 +170,28 @@ function cloneItems(overrides){
 }
 
 var P=[
- {name:'Scénario 1 · Worst',d:{kNet:2833.33,mNet:2298.4,kLoan:150,mLoan:150,items:cloneItems({weekends:0,flights:0,admin:25})}},
- {name:'Scénario 2 · Medium',d:{kNet:2833.33,mNet:3920.8,kLoan:200,mLoan:200,items:cloneItems()}},
- {name:'Scénario 3 · Ideal',d:{kNet:2833.33,mNet:4326.4,kLoan:200,mLoan:200,items:cloneItems({weekends:1000,flights:350,streaming:48,sport:100,loisirsK:250,loisirsM:250,impK:300,impM:300})}}
+ {name:'Scénario 1 · Worst',d:{kGross:40000,kNetY:34000,kTax:0,mGross:35360,mNetY:27580.8,mTax:0,kLoan:150,mLoan:150,items:cloneItems({weekends:0,flights:0,admin:25})}},
+ {name:'Scénario 2 · Medium',d:{kGross:40000,kNetY:34000,kTax:0,mGross:60320,mNetY:47049.6,mTax:0,kLoan:200,mLoan:200,items:cloneItems()}},
+ {name:'Scénario 3 · Ideal',d:{kGross:40000,kNetY:34000,kTax:0,mGross:66560,mNetY:51916.8,mTax:0,kLoan:200,mLoan:200,items:cloneItems({weekends:1000,flights:350,streaming:48,sport:100,loisirsK:250,loisirsM:250,impK:300,impM:300})}}
 ];
 
 var store={saved:{},active:1},S;
-try{var raw=localStorage.getItem('budget_to_v2');if(raw){var o=JSON.parse(raw);if(o&&o.saved)store=o}}catch(e){}
+try{var raw=localStorage.getItem('budget_to_v3');if(raw){var o=JSON.parse(raw);if(o&&o.saved)store=o}}catch(e){}
 
 function cloneState(obj){return JSON.parse(JSON.stringify(obj))}
-function persist(){try{localStorage.setItem('budget_to_v2',JSON.stringify(store))}catch(e){}}
+function persist(){try{localStorage.setItem('budget_to_v3',JSON.stringify(store))}catch(e){}}
 function ref(i){return store.saved[i]||P[i].d}
 function toast(t){var e=$('toast');e.textContent=t;e.className='toast on';setTimeout(function(){e.className='toast'},1800)}
 
 var REV_SL=[
- ['kNet','Revenu net Katarina',0,6000,10],
- ['mNet','Revenu net Matthieu',0,8000,10],
- ['kLoan','Prêt Katarina',0,500,5],
- ['mLoan','Prêt Matthieu',0,500,5]
+ ['kGross','Katarina · brut annuel ($)',0,150000,500],
+ ['kNetY','Katarina · net annuel ($)',0,120000,500],
+ ['kTax','Katarina · impôt supplémentaire (%)',0,40,0.5],
+ ['kLoan','Prêt Katarina ($/mois)',0,500,5],
+ ['mGross','Matthieu · brut annuel ($)',0,150000,500],
+ ['mNetY','Matthieu · net annuel ($)',0,120000,500],
+ ['mTax','Matthieu · impôt supplémentaire (%)',0,40,0.5],
+ ['mLoan','Prêt Matthieu ($/mois)',0,500,5]
 ];
 
 function renderSliders(){
@@ -190,6 +203,7 @@ function renderSliders(){
   var n=$('n_'+k),r=$('r_'+k);
   n.oninput=function(){S[k]=parseFloat(n.value)||0;r.value=S[k];calc()};
   r.oninput=function(){S[k]=parseFloat(r.value);n.value=S[k];calc()};
+  if(k==='kTax'||k==='mTax'){var q=document.createElement('div');q.className='der';q.id='der_'+k[0];box.appendChild(q)}
  });
  S.items.forEach(function(it){
   if(!it.max)return;
@@ -211,6 +225,13 @@ function renderItems(){
   d.innerHTML='<div class="top"><label for="ln_'+esc(it.id)+'">'+esc(it.name)+'</label><small class="tag">'+SPLIT_LABELS[it.split]+'</small><input type="number" id="ln_'+esc(it.id)+'" step="0.01" min="0" value="'+it.val+'" inputmode="decimal"><button class="del" type="button" title="Supprimer ce poste" aria-label="Supprimer '+esc(it.name)+'">×</button></div>';
   box.appendChild(d);
   var n=$('ln_'+it.id);
+  if(!it.max){
+   var sl=document.createElement('input');
+   sl.type='range';sl.min=0;sl.max=Math.max(500,Math.ceil(it.val*2/100)*100);sl.step=it.val>=500?10:5;sl.value=it.val;sl.setAttribute('aria-label',it.name);
+   d.appendChild(sl);
+   sl.oninput=function(){it.val=parseFloat(sl.value);n.value=it.val;calc()};
+   n.addEventListener('input',function(){sl.value=parseFloat(n.value)||0});
+  }
   n.oninput=function(){
    it.val=parseFloat(n.value)||0;
    var sn=$('sn_'+it.id),sr=$('sr_'+it.id);
@@ -257,8 +278,11 @@ $('share').onclick=function(){
 };
 
 function calc(){
- var aK=S.kNet-S.kLoan,aM=S.mNet-S.mLoan,T=aK+aM,rK=T>0?aK/T:.5,rM=1-rK;
- var dK=0,dM=0,cat={c1:0,c2:0,c3:0,c4:0},sh='',ind='';
+ var kn=S.kNetY/12,mn=S.mNetY/12,kA=kn*(1-S.kTax/100),mA=mn*(1-S.mTax/100);
+ var aK=kA-S.kLoan,aM=mA-S.mLoan,T=aK+aM,rK=T>0?aK/T:.5,rM=1-rK;
+ $('der_k').innerHTML='Net mensuel '+money(kn)+' · après impôt <b>'+money(kA)+'</b>';
+ $('der_m').innerHTML='Net mensuel '+money(mn)+' · après impôt <b>'+money(mA)+'</b>';
+ var cK=0,cM=0,dK=0,dM=0,cat={c1:0,c2:0,c3:0,c4:0},sh='',ind='';
  S.items.forEach(function(it){
   var v=it.val||0,k,m;
   if(it.split==='prorata'){k=v*rK;m=v*rM}
@@ -266,6 +290,7 @@ function calc(){
   else if(it.split==='K'){k=v;m=0}
   else{k=0;m=v}
   dK+=k;dM+=m;
+  if(it.split==='prorata'||it.split==='5050'){cK+=k;cM+=m}
   if(cat[it.cat]!==undefined)cat[it.cat]+=v;
   if(v>0){
    var row='<tr><td>'+esc(it.name)+'</td><td>'+money(k)+'</td><td>'+money(m)+'</td><td>'+money(v)+'</td></tr>';
@@ -281,8 +306,9 @@ function calc(){
  $('warn').hidden=reste>=0;
  $('kpis').innerHTML=[['Net après prêt',money(T)],['Dépenses',money(tot)],['Chacun (50/50)',money(rv)]].map(function(x){return '<div class="kpi"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>'}).join('');
 
+ $('vir').innerHTML=[['Katarina',cK],['Matthieu',cM],['Total',cK+cM]].map(function(x){return '<div class="kpi"><small>'+x[0]+'</small><b>'+money(x[1])+'</b></div>'}).join('');
  var h='<tr><th></th><th>Katarina</th><th>Matthieu</th><th>Total</th></tr>';
- [['Revenu net',S.kNet,S.mNet],['Prêt',S.kLoan,S.mLoan],['Net après prêt',aK,aM]].forEach(function(r){h+='<tr><td>'+r[0]+'</td><td>'+money(r[1])+'</td><td>'+money(r[2])+'</td><td>'+money(r[1]+r[2])+'</td></tr>'});
+ [['Brut annuel',S.kGross,S.mGross],['Net annuel',S.kNetY,S.mNetY],['Net mensuel',kn,mn],['Net mensuel après impôt',kA,mA],['Prêt',S.kLoan,S.mLoan],['Net après prêt',aK,aM]].forEach(function(r){h+='<tr><td>'+r[0]+'</td><td>'+money(r[1])+'</td><td>'+money(r[2])+'</td><td>'+money(r[1]+r[2])+'</td></tr>'});
  h+='<tr><td>Ratio prorata</td><td>'+pct(rK)+'</td><td>'+pct(rM)+'</td><td>100 %</td></tr>';
  if(sh)h+='<tr class="sep"><td colspan="4">Postes communs</td></tr>'+sh;
  if(ind)h+='<tr class="sep"><td colspan="4">Postes individuels</td></tr>'+ind;
@@ -312,7 +338,7 @@ try{
  if(m){
   var st=JSON.parse(decodeURIComponent(escape(atob(m[1]))));
   if(st&&Array.isArray(st.items)){
-   S={kNet:+st.kNet||0,mNet:+st.mNet||0,kLoan:+st.kLoan||0,mLoan:+st.mLoan||0,items:st.items.map(function(it,i){
+   S={kGross:+st.kGross||0,kNetY:st.kNetY!==undefined?+st.kNetY||0:(+st.kNet||0)*12,kTax:+st.kTax||0,mGross:+st.mGross||0,mNetY:st.mNetY!==undefined?+st.mNetY||0:(+st.mNet||0)*12,mTax:+st.mTax||0,kLoan:+st.kLoan||0,mLoan:+st.mLoan||0,items:st.items.map(function(it,i){
     return {id:'i'+i+'_'+String(it.id||'').replace(/[^\w-]/g,''),name:String(it.name||'Poste').slice(0,80),val:+it.val||0,
      split:SPLIT_LABELS[it.split]?it.split:'prorata',cat:/^c[1-4]$/.test(it.cat)?it.cat:'c1',
      max:it.max?+it.max:undefined,step:it.step?+it.step:undefined}})};
